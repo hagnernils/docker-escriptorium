@@ -1,0 +1,35 @@
+name: docker
+
+# Pull requests only build, releases and manual runs also push to ghcr.io as <tag|branch>[-cpu]
+on:
+  pull_request:
+    branches: [ "main" ]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    # run twice for gpu and cpu
+    strategy:
+      matrix:
+        torch_variant: [cu126, cpu]
+    steps:
+      # login into ghcr but only on release or (TODO remove after testing) manual trigger
+      - uses: docker/login-action@v3
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # build, push and tag the image according to wether its from a pull request and or is a cpu build
+      - uses: docker/build-push-action@v6
+        with:
+          push: ${{ github.event_name != 'pull_request' }}
+          build-args: TORCH_VARIANT=${{ matrix.torch_variant }}
+          tags: ghcr.io/hagnernils/escriptorium:${{ github.event_name == 'pull_request' && 'pr' || github.ref_name }}${{ matrix.torch_variant == 'cpu' && '-cpu' || '' }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

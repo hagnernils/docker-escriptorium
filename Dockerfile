@@ -2,8 +2,8 @@
 FROM python:3.12-slim-bookworm AS build
 
 ARG ESCRIPTORIUM_VERSION=26.04.1
-# Select CUDA 12.6 wheels by default; override the index for CPU builds.
-ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cu126
+# PyTorch wheel variant: cu126 (CUDA 12.6, default) or cpu (much smaller image).
+ARG TORCH_VARIANT=cu126
 ARG TORCH_VERSION=2.7.1
 ARG TORCHVISION_VERSION=0.22.1
 
@@ -25,7 +25,7 @@ RUN git clone --depth 1 --branch "$ESCRIPTORIUM_VERSION" \
 RUN pip install --upgrade pip --no-cache-dir && \
     pip install --no-cache-dir \
         "torch==$TORCH_VERSION" "torchvision==$TORCHVISION_VERSION" \
-        --index-url "$TORCH_INDEX_URL" && \
+        --index-url "https://download.pytorch.org/whl/$TORCH_VARIANT" && \
     grep -v 'passim' ./escriptorium/app/requirements.txt \
         > /tmp/requirements.txt && \
     pip install --no-cache-dir -r /tmp/requirements.txt flower "kombu<5.7"

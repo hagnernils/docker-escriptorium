@@ -6,7 +6,7 @@ The image uses eScriptorium **26.04.1**, Python **3.12** and is built in two sta
 
 To build a CPU image:
 ```sh
-docker build --build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu -t localhost/escriptorium:26.04.1-cpu . 
+docker build --build-arg TORCH_VARIANT=cpu -t localhost/escriptorium:26.04.1-cpu . 
 ```
 Leave out `--build-arg` line for default cuda 12.6 pytorch. GPU execution requires a compatible NVIDIA driver and the NVIDIA Container Toolkit configured for Docker on the host.
 
