@@ -335,6 +335,23 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b"previous checkpoint")
             self.assertEqual(list(Path(folder).iterdir()), [path])
 
+    def test_archives_from_older_releases_restore(self):
+        for change, expected in (
+            ({}, True),
+            ({"escriptorium_commit": "older"}, True),
+            ({"escriptorium_version": "26.04.1", "postgres_major": 15}, True),
+            ({"escriptorium_version": "26.11"}, False),
+            ({"postgres_major": 18}, False),
+            ({"escriptorium_version": None}, False),
+            ({"schema_version": 2}, False),
+        ):
+            with self.subTest(change=change):
+                manifest = {**IDENTITY, **change}
+                self.assertEqual(
+                    session_archive.restorable(manifest, IDENTITY), expected
+                )
+
+    # an older export from the media/users/ directory should not get reexported again, only pages and the db dump
     def test_backup_leaves_out_export_archives(self):
         with tempfile.TemporaryDirectory() as folder:
             media = Path(folder) / "media"

@@ -125,8 +125,8 @@ Galaxy collects three outputs from directories inside the job working tree:
 The session archive preserves the database representation of project structure,
 all transcription layers and their history, metadata, annotations and model
 versions. Select it in **Resume an eScriptorium session** on a later run. Restore
-requires a fresh database, the same eScriptorium commit and PostgreSQL major
-version. The original bootstrap username is restored automatically; an explicit
+requires a fresh database and an archive from the same or an older eScriptorium
+release and PostgreSQL major version; the database is migrated after restoring. The original bootstrap username is restored automatically; an explicit
 conflicting `BOOTSTRAP_USER` is rejected. The startup password configuration
 still applies to that account. Members, paths and SHA-256 checksums are validated before restoration;
 links, traversal paths and unexpected members are rejected. Supplied additional

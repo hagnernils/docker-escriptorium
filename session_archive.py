@@ -41,6 +41,25 @@ def identity():
     }
 
 
+def version(value):
+    return tuple(int(part) for part in re.findall(r"\d+", str(value or "")))
+
+
+def restorable(manifest, current):
+    """Archives from the same or an older release can get restored because pg_restore can read dumps of
+    older PostgreSQL versions after Django migrations. """
+    old_release = version(manifest.get("escriptorium_version"))
+    old_postgres = manifest.get("postgres_major")
+    # compare version tuple for escritproium and postgres, require save version <= tool version
+    return (
+        manifest.get("schema_version") == current["schema_version"]
+        and bool(old_release)
+        and old_release <= version(current["escriptorium_version"])
+        and isinstance(old_postgres, int)
+        and old_postgres <= current["postgres_major"]
+    )
+
+
 def verify(path, *, compatible=True):
     """Reject links, traversal, duplicate members, extra/missing files and bad hashes."""
     import hashlib
@@ -68,11 +87,9 @@ def verify(path, *, compatible=True):
         if manifest_member.size > 16 * 1024 * 1024:
             raise ValueError("Session manifest is too large")
         manifest = json.load(archive.extractfile(manifest_member))
-        if compatible and any(
-            manifest.get(key) != value for key, value in identity().items()
-        ):
+        if compatible and not restorable(manifest, identity()):
             raise ValueError(
-                "Session archive requires the same eScriptorium commit and PostgreSQL major version"
+                "Session archive was made by a newer eScriptorium or PostgreSQL version"
             )
         if manifest.get("schema_version") != 1 or "database.dump" not in manifest.get(
             "files", {}
