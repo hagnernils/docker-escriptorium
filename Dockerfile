@@ -64,9 +64,13 @@ COPY wait-for-db.sh /wait-for-db.sh
 COPY import-data.py /import-data.py
 COPY export-watcher.py /export-watcher.py
 COPY galaxy_runtime.py session_archive.py initialize.py run_stack.py /opt/galaxy/
+# OpenBLAS, libvips and nginx start one thread or process per host CPU,
+# which runs into Galaxy's pids limit (it counts threads) on large hosts.
 ENV PYTHONPATH=/opt/galaxy:/home/escriptorium/escriptorium/app \
     CELERY_CONCURRENCY=2 \
-    UWSGI_PROCESSES=2
+    UWSGI_PROCESSES=2 \
+    OPENBLAS_NUM_THREADS=1 \
+    VIPS_CONCURRENCY=1
 ARG ESCRIPTORIUM_COMMIT=51b2ee62c307bd13eb0f6bad894f124eee7265cc
 RUN git -c safe.directory=/home/escriptorium/escriptorium -C /home/escriptorium/escriptorium rev-parse HEAD > /opt/galaxy/upstream-commit && \
     test "$(cat /opt/galaxy/upstream-commit)" = "$ESCRIPTORIUM_COMMIT"
@@ -80,9 +84,10 @@ RUN chmod +x /usr/local/bin/docker-entrypoint.sh /wait-for-db.sh /django-init.sh
 
 RUN apt-get install -y nginx
 
-# /etc/nginx/conf.d/main.conf
-#RUN rm /etc/nginx/conf.d/default.conf
 COPY nginx.conf /etc/nginx/sites-available/default
+# Use one nginx worker instead of one per host CPU. we change the default main config as
+# worker_processes can only be set there
+RUN sed -i 's/^worker_processes auto;/worker_processes 1;/' /etc/nginx/nginx.conf
 # Custom "starting up" page served on 502/503/504 while the stack initializes
 COPY nginx/startup.html /usr/share/nginx/html/startup.html
 
