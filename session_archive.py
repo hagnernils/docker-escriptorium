@@ -15,6 +15,9 @@ from galaxy_runtime import MEDIA_DIR, bootstrap_user, digest
 
 VERSION = "26.10"
 COMMIT_FILE = Path("/opt/galaxy/upstream-commit")
+# Export archives (media/users/<id>/) are already Galaxy outputs and contain the
+# page images again; archiving them made every resumed session carry all earlier exports.
+EXCLUDED_MEDIA = {"users"}
 
 
 def database_environment():
@@ -109,6 +112,8 @@ def create(destination, *, timeout=300):
         files = {"database.dump": dump}
         if MEDIA_DIR.exists():
             for path in sorted(MEDIA_DIR.rglob("*")):
+                if path.relative_to(MEDIA_DIR).parts[0] in EXCLUDED_MEDIA:
+                    continue
                 if path.is_symlink():
                     raise ValueError(f"Cannot archive a symlink in media: {path}")
                 if path.is_file():

@@ -296,6 +296,14 @@ class ShutdownTests(unittest.TestCase):
         )
 
 
+IDENTITY = {
+    "schema_version": 1,
+    "escriptorium_version": "26.10",
+    "escriptorium_commit": "abc",
+    "postgres_major": 17,
+}
+
+
 class ArchiveTests(unittest.TestCase):
     def test_restore_rejects_traversal_and_links_before_database_access(self):
         for name, kind in (
@@ -326,6 +334,27 @@ class ArchiveTests(unittest.TestCase):
                     session_archive.create(path)
             self.assertEqual(path.read_bytes(), b"previous checkpoint")
             self.assertEqual(list(Path(folder).iterdir()), [path])
+
+    def test_backup_leaves_out_export_archives(self):
+        with tempfile.TemporaryDirectory() as folder:
+            media = Path(folder) / "media"
+            (media / "documents").mkdir(parents=True)
+            (media / "documents" / "page.png").write_bytes(b"page")
+            (media / "users" / "1").mkdir(parents=True)
+            (media / "users" / "1" / "export.zip").write_bytes(b"old export")
+
+            def dump(command, **kwargs):
+                Path(command[command.index("--file") + 1]).write_bytes(b"dump")
+
+            with (
+                patch.object(session_archive, "MEDIA_DIR", media),
+                patch.object(session_archive, "identity", return_value=IDENTITY),
+                patch.object(session_archive.subprocess, "run", side_effect=dump),
+            ):
+                manifest = session_archive.create(Path(folder) / "session.tar")
+            self.assertEqual(
+                set(manifest["files"]), {"database.dump", "media/documents/page.png"}
+            )
 
 
 if __name__ == "__main__":

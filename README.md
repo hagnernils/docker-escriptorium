@@ -118,7 +118,7 @@ Galaxy collects three outputs from directories inside the job working tree:
 
 | Output | Default wrapper location | Contents |
 |---|---|---|
-| Resumable session | `projects/session.tar` | PostgreSQL dump, complete media/model files, checksums and version manifest |
+| Resumable session | `projects/session.tar` | PostgreSQL dump, media/model files (without export archives), checksums and version manifest |
 | Document exports | `exports/` | Exports created in the app, plus the automatic exports selected at launch |
 | OCR models | `model-exports/` | Current segmentation/recognition model files as individual datasets |
 
