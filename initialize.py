@@ -136,9 +136,10 @@ def main():
             )
         atomic_json(BOOTSTRAP, {"user": os.getenv("BOOTSTRAP_USER", "admin")})
         owner = pwd.getpwnam("escriptorium")
-        if MEDIA_DIR.exists():
-            for path in [MEDIA_DIR, *MEDIA_DIR.rglob("*")]:
-                os.chown(path, owner.pw_uid, owner.pw_gid, follow_symlinks=False)
+        # Create media before the app starts
+        MEDIA_DIR.mkdir(exist_ok=True)
+        for path in [MEDIA_DIR, *MEDIA_DIR.rglob("*")]:
+            os.chown(path, owner.pw_uid, owner.pw_gid, follow_symlinks=False)
         subprocess.run(
             [
                 "runuser",
