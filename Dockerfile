@@ -26,10 +26,6 @@ RUN apt-get update && apt-get install -y \
     apt-get update && apt-get install -y nodejs \
     && apt-get clean
 
-# Add non privileged user to run the app
-RUN addgroup --system uwsgi
-RUN adduser --system --no-create-home --ingroup uwsgi uwsgi
-
 # Create app user and working dir
 RUN useradd -ms /bin/bash escriptorium
 WORKDIR /home/escriptorium
@@ -101,11 +97,8 @@ COPY docker-settings-patch.py /tmp/docker-settings-patch.py
 RUN cat /tmp/docker-settings-patch.py >> /home/escriptorium/escriptorium/app/escriptorium/settings.py && \
     rm /tmp/docker-settings-patch.py
 
-# Collect static files once at build time so nginx serves them immediately.
-# Run as the escriptorium user: the
-# Django setup also creates app/escriptorium/logs/error.log, which must be
-# writable by the runtime user (uwsgi) — as root it would break app startup.
-# collectstatic needs no database.
+# Collect static files once at build time so nginx serves them immediately
+# this runs as escriptorium so it can write files into the app folder
 RUN su escriptorium -p -c "cd /home/escriptorium/escriptorium/app && \
     python manage.py collectstatic --noinput"
 
