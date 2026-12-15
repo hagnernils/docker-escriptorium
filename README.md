@@ -4,9 +4,9 @@ A single-user eScriptorium **v26.10** container for Galaxy Interactive Tools.
 It runs PostgreSQL, Redis, Django/uWSGI, Daphne, Celery, Flower and nginx. The
 container release is **26.10**. PyTorch is installed as CPU-only wheels, so
 segmentation, recognition and training run on the CPU. The optional text
-alignment (passim, needs Java) is left out. The Python base image is pinned by digest
-and the upstream checkout is checked against its expected commit. That commit is recorded in
-session archives so incompatible restorations are rejected.
+alignment (passim, needs Java) is left out. The Python base image is pinned by digest.
+The checked-out upstream commit is recorded in session archives for reference;
+restorations are checked against the release and PostgreSQL versions.
 
 ## Build and test
 

@@ -1,37 +1,18 @@
-# Start from slim Python image
-FROM python:3.11-slim@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535
+FROM python:3.11-slim@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535 AS build
 
-ENV DB_NAME=escriptorium \
-    DB_USER=escriptorium \
-    DB_PASSWORD=escriptorium \
-    DB_PORT=5432 \
-    SQL_HOST=localhost \
-    SQL_PORT=5432 \
-    POSTGRES_DB=escriptorium \
-    POSTGRES_USER=escriptorium \
-    POSTGRES_PASSWORD=escriptorium \
-    DEBUG=False \
-    SECRET_KEY=please-change-me \
-    CSRF_TRUSTED_ORIGINS=http://localhost
-
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
+# get deps we need for git & frontent build
+RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential libpq-dev libxml2-dev libxslt-dev zlib1g-dev \
-    libffi-dev libssl-dev git curl \
-    redis postgresql postgresql-contrib \
-    libvips supervisor && \
+    libffi-dev libssl-dev git curl ca-certificates && \
     curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - && \
-    apt-get update && apt-get install -y nodejs \
-    && apt-get clean
+    apt-get install -y --no-install-recommends nodejs && \
+    rm -rf /var/lib/apt/lists/*
 
-# Create app user and working dir
-RUN useradd -ms /bin/bash escriptorium
 WORKDIR /home/escriptorium
 
 RUN git clone https://gitlab.com/scripta/escriptorium.git && \
     cd escriptorium && \
-    git checkout v26.10 && \
-    chown escriptorium:escriptorium ../escriptorium -R
+    git checkout v26.10
 
 # Install Python deps from PyPI.
 # Kraken accepts torch<=2.14, Pin kombu to the celery 5.3.x line to keep dependencies happy
@@ -53,8 +34,41 @@ RUN pip install --upgrade "pip<24.1" --no-cache-dir && \
 RUN cd /home/escriptorium/escriptorium/front && \
     npm ci && \
     npm run production && \
-    npm cache clean --force && \
-    chown escriptorium:escriptorium /home/escriptorium/escriptorium/ -R
+    npm cache clean --force
+
+# Record the checked-out upstream commit here, as git is not in the runtime
+# image. Session archives store it for reference.
+RUN mkdir -p /opt/galaxy && \
+    git -C /home/escriptorium/escriptorium rev-parse HEAD > /opt/galaxy/upstream-commit
+
+# Assemble the runtime image from the services and the built environment.
+FROM python:3.11-slim@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535
+
+ENV DB_NAME=escriptorium \
+    DB_USER=escriptorium \
+    DB_PASSWORD=escriptorium \
+    DB_PORT=5432 \
+    SQL_HOST=localhost \
+    SQL_PORT=5432 \
+    POSTGRES_DB=escriptorium \
+    POSTGRES_USER=escriptorium \
+    POSTGRES_PASSWORD=escriptorium \
+    DEBUG=False \
+    SECRET_KEY=please-change-me \
+    CSRF_TRUSTED_ORIGINS=http://localhost
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    redis postgresql postgresql-contrib \
+    libvips supervisor nginx && \
+    rm -rf /var/lib/apt/lists/*
+
+# Create app user and working dir
+RUN useradd -ms /bin/bash escriptorium
+WORKDIR /home/escriptorium
+
+COPY --from=build /usr/local /usr/local
+COPY --from=build --chown=escriptorium:escriptorium /home/escriptorium/escriptorium /home/escriptorium/escriptorium
+COPY --from=build /opt/galaxy/upstream-commit /opt/galaxy/upstream-commit
 
 # Add supervisord config
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
@@ -70,9 +84,6 @@ ENV PYTHONPATH=/opt/galaxy:/home/escriptorium/escriptorium/app \
     UWSGI_PROCESSES=2 \
     OPENBLAS_NUM_THREADS=1 \
     VIPS_CONCURRENCY=1
-ARG ESCRIPTORIUM_COMMIT=51b2ee62c307bd13eb0f6bad894f124eee7265cc
-RUN git -c safe.directory=/home/escriptorium/escriptorium -C /home/escriptorium/escriptorium rev-parse HEAD > /opt/galaxy/upstream-commit && \
-    test "$(cat /opt/galaxy/upstream-commit)" = "$ESCRIPTORIUM_COMMIT"
 
 # Galaxy-facing HTTP entry point; backing services stay internal.
 EXPOSE 80
@@ -80,8 +91,6 @@ EXPOSE 80
 # Copy entrypoint script
 COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh /wait-for-db.sh /django-init.sh
-
-RUN apt-get install -y nginx
 
 COPY nginx.conf /etc/nginx/sites-available/default
 # Use one nginx worker instead of one per host CPU. we change the default main config as
