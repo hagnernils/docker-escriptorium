@@ -36,10 +36,16 @@ RUN git clone https://gitlab.com/scripta/escriptorium.git && \
     chown escriptorium:escriptorium ../escriptorium -R
 
 # Install Python deps (uWSGI is part of requirements.txt).
+# Install CPU-only PyTorch first: kraken would otherwise pull the CUDA build
+# from PyPI (~4.5 GB of nvidia/triton libraries). kraken accepts torch<=2.14.
 # Pin kombu to the celery 5.3.x line: unpinned, pip grabs kombu 5.7 whose
 # redis transport requires redis-py>=6.1 while requirements.txt pins
 # redis~=4.4.4 — the celery workers then crash-loop with VersionMismatch.
+ARG TORCH_VERSION=2.14.0
+ARG TORCHVISION_VERSION=0.29.2
 RUN pip install --upgrade "pip<24.1" --no-cache-dir && \
+    pip install --no-cache-dir "torch==$TORCH_VERSION" "torchvision==$TORCHVISION_VERSION" \
+        --index-url https://download.pytorch.org/whl/cpu && \
     pip install --no-cache-dir -r ./escriptorium/app/requirements.txt "kombu~=5.3.6" && \
     pip install --no-cache-dir flower requests
 
