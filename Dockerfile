@@ -15,12 +15,11 @@ ENV DB_NAME=escriptorium \
     CSRF_TRUSTED_ORIGINS=http://localhost
 
 # Install system dependencies
-# default-jre is needed by the 'jvm' celery queue (pyspark based text alignment)
 RUN apt-get update && apt-get install -y \
     build-essential libpq-dev libxml2-dev libxslt-dev zlib1g-dev \
     libffi-dev libssl-dev git curl wget \
     redis postgresql postgresql-contrib \
-    libleptonica-dev libvips nano default-jre \
+    libleptonica-dev libvips nano \
     tesseract-ocr supervisor && \
     curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - && \
     apt-get update && apt-get install -y nodejs \
@@ -35,18 +34,17 @@ RUN git clone https://gitlab.com/scripta/escriptorium.git && \
     git checkout v26.10 && \
     chown escriptorium:escriptorium ../escriptorium -R
 
-# Install Python deps (uWSGI is part of requirements.txt).
-# Install CPU-only PyTorch first: kraken would otherwise pull the CUDA build
-# from PyPI (~4.5 GB of nvidia/triton libraries). kraken accepts torch<=2.14.
-# Pin kombu to the celery 5.3.x line: unpinned, pip grabs kombu 5.7 whose
-# redis transport requires redis-py>=6.1 while requirements.txt pins
-# redis~=4.4.4 — the celery workers then crash-loop with VersionMismatch.
+# Install Python deps from PyPI.
+# Kraken accepts torch<=2.14, Pin kombu to the celery 5.3.x line to keep dependencies happy
+# and filter out passim and pyspark as we disable the default TEXT_ALIGNMENT which is disabled/unset by default.
 ARG TORCH_VERSION=2.14.0
 ARG TORCHVISION_VERSION=0.29.2
 RUN pip install --upgrade "pip<24.1" --no-cache-dir && \
     pip install --no-cache-dir "torch==$TORCH_VERSION" "torchvision==$TORCHVISION_VERSION" \
         --index-url https://download.pytorch.org/whl/cpu && \
-    pip install --no-cache-dir -r ./escriptorium/app/requirements.txt "kombu~=5.3.6" && \
+    grep -vE 'passim|pyspark' ./escriptorium/app/requirements.txt > /tmp/requirements.txt && \
+    pip install --no-cache-dir -r /tmp/requirements.txt "kombu~=5.3.6" && \
+    rm /tmp/requirements.txt && \
     pip install --no-cache-dir flower requests
 
 # Build the frontend.
