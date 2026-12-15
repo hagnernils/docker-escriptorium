@@ -17,10 +17,9 @@ ENV DB_NAME=escriptorium \
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
     build-essential libpq-dev libxml2-dev libxslt-dev zlib1g-dev \
-    libffi-dev libssl-dev git curl wget \
+    libffi-dev libssl-dev git curl \
     redis postgresql postgresql-contrib \
-    libleptonica-dev libvips nano \
-    tesseract-ocr supervisor && \
+    libvips supervisor && \
     curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - && \
     apt-get update && apt-get install -y nodejs \
     && apt-get clean
